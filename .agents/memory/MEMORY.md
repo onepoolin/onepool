@@ -1,0 +1,13 @@
+- [Schema migration approach](schema-migration.md) — use psql SQL (not drizzle push) for column additions; drizzle push requires TTY.
+- [Push notification VAPID keys](push-vapid.md) — auto-generated on first run, saved to .vapid-keys.json; set VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY env vars for production.
+- [Atomic ticket count](atomic-ticket-count.md) — use `sql\`ticket_count + ${n}\`` in Drizzle set() to avoid read-modify-write race in pool-engine.
+- [Pool type enum](pool-type-enum.md) — "mega" type added to both Pool and PoolInput schemas in openapi.yaml; always update BOTH when adding new pool types.
+- [Wallet balance stored in paise](wallet-paise.md) — wallet balances use integer paise (1/100 rupee); always divide by 100 for display and validate min 10000 paise (₹100) for withdrawals.
+- [KYC resubmission](kyc-resubmit.md) — KYC allows resubmission only when status is "rejected"; pending/verified states return 409.
+- [Codegen duplicate schema fix](codegen-duplicate-schema.md) — duplicate schema keys in openapi.yaml cause "Failed to resolve input" in orval; always grep for existing schema names before adding new ones. Also removed InputTransformerFn from orval.config.ts (not exported in orval 8.9.1).
+- [wallet_transactions type constraint](wallet-txn-type.md) — CHECK constraint on type column; always include new types in migration; social_task added in migration 005.
+- [tickets table schema](tickets-schema.md) — tickets table has source column (TEXT default 'base') and UNIQUE on ticket_number; added in migration 005.
+- [Ban fields on UserDetail](ban-userdetail-schema.md) — bannedAt/bannedReason/banExpiresAt must be added to BOTH UserAdmin AND UserDetail OpenAPI schemas; missing from UserDetail causes TS2339 errors after codegen.
+- [Pool nullable columns](pool-nullable-columns.md) — openAt and drawAt are now nullable in pools table; pools.ts user route and any code that calls new Date(pool.drawAt) must guard for null.
+- [isAdmin boolean migration](isadmin-boolean.md) — migration 008 converted isAdmin text→boolean; fix required in openapi.yaml (User/UserDetail/UserAdmin all had type:string), codegen, and all frontend comparisons (=== "true" → === true).
+- [Dark mode global default](dark-mode-theme.md) — app uses dark mode via class="dark" on html element; dark CSS vars: background 220 25% 6%, card 220 22% 9%; always use opacity classes (bg-green-500/10) not bg-green-50 for color accents in dark-only UI.

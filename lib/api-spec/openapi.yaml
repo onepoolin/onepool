@@ -1,0 +1,5628 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: One Pool - Community Reward Pool Platform API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: users
+    description: User profile and subscription management
+  - name: pools
+    description: Pool draw management
+  - name: tickets
+    description: Ticket management
+  - name: draws
+    description: Draw results and winners
+  - name: admin
+    description: Admin operations
+  - name: payments
+    description: Payment and subscription operations
+  - name: games
+    description: Daily games - spin the wheel, quiz, referrals
+  - name: checkin
+    description: Daily check-in streak and bonus tickets
+  - name: push
+    description: Web push notification subscriptions
+  - name: kyc
+    description: KYC identity verification
+  - name: wallet
+    description: UPI wallet deposits and withdrawals
+  - name: Storage
+    description: Object storage upload and serving endpoints.
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /users/me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+    patch:
+      operationId: updateMyProfile
+      tags: [users]
+      summary: Update current user profile (name, phone, dob, city, state, onboarding)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileInput"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+
+  /users/me/subscription:
+    get:
+      operationId: getMySubscription
+      tags: [users]
+      summary: Get current user subscription details
+      responses:
+        "200":
+          description: Subscription info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubscriptionInfo"
+
+  /subscriptions/cancel:
+    delete:
+      operationId: cancelMySubscription
+      tags: [subscriptions]
+      summary: Cancel the current user's subscription immediately
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+
+  /tickets/my:
+    get:
+      operationId: getMyTickets
+      tags: [tickets]
+      summary: Get current user's tickets for active draw
+      responses:
+        "200":
+          description: User tickets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ticket"
+
+  /users/me/winnings:
+    get:
+      operationId: getMyWinnings
+      tags: [users]
+      summary: Get current user's past winnings
+      responses:
+        "200":
+          description: User winnings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WinEntry"
+
+  /pools/active:
+    get:
+      operationId: getActivePool
+      tags: [pools]
+      summary: Get the currently active pool
+      responses:
+        "200":
+          description: Active pool
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pool"
+
+  /pools/stats:
+    get:
+      operationId: getPoolStats
+      tags: [pools]
+      summary: Live pool stats - total pot, ticket count, time remaining
+      responses:
+        "200":
+          description: Pool statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoolStats"
+
+  /pools/{poolId}:
+    get:
+      operationId: getPool
+      tags: [pools]
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Pool
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pool"
+        "404":
+          description: Not found
+
+  /draws/history:
+    get:
+      operationId: getDrawHistory
+      tags: [draws]
+      summary: List of past completed draws with winners
+      responses:
+        "200":
+          description: Draw history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DrawResult"
+
+  /draws/latest:
+    get:
+      operationId: getLatestDraw
+      tags: [draws]
+      summary: Get the most recent draw result
+      responses:
+        "200":
+          description: Latest draw result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrawResult"
+
+  /draws/{drawId}/winners:
+    get:
+      operationId: getDrawWinners
+      tags: [draws]
+      parameters:
+        - name: drawId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Winners for the draw
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WinEntry"
+
+  /subscriptions/plans:
+    get:
+      operationId: getSubscriptionPlans
+      tags: [payments]
+      summary: Get all available subscription plans
+      responses:
+        "200":
+          description: Plans list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SubscriptionPlan"
+
+  /subscriptions/config:
+    get:
+      operationId: getPaymentConfig
+      tags: [payments]
+      summary: Get public Cashfree App ID for the frontend
+      responses:
+        "200":
+          description: Config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentConfig"
+
+  /subscriptions/create-order:
+    post:
+      operationId: createOrder
+      tags: [payments]
+      summary: Create a Cashfree order for a subscription plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckoutInput"
+      responses:
+        "200":
+          description: Cashfree order details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentOrder"
+
+  /subscriptions/pay-with-wallet:
+    post:
+      operationId: payWithWallet
+      tags: [payments]
+      summary: Pay for a subscription using wallet balance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckoutInput"
+      responses:
+        "200":
+          description: Subscription activated via wallet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletPaymentResult"
+        "400":
+          description: Insufficient balance or invalid plan
+
+  /subscriptions/verify:
+    post:
+      operationId: verifyPayment
+      tags: [payments]
+      summary: Verify Cashfree payment and activate subscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyPaymentInput"
+      responses:
+        "200":
+          description: Subscription activated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyPaymentResult"
+
+  /subscriptions/portal:
+    post:
+      operationId: createPortalSession
+      tags: [payments]
+      summary: Get portal URL
+      responses:
+        "200":
+          description: Portal URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalSession"
+
+  /admin/pools:
+    get:
+      operationId: adminListPools
+      tags: [admin]
+      summary: List all pools (admin)
+      responses:
+        "200":
+          description: All pools
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Pool"
+    post:
+      operationId: adminCreatePool
+      tags: [admin]
+      summary: Create a new pool (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PoolInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pool"
+
+  /admin/pools/{poolId}:
+    patch:
+      operationId: adminPatchPool
+      tags: [admin]
+      summary: Update scheduling/name/pot on a pending pool (admin)
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PoolPatch"
+      responses:
+        "200":
+          description: Updated pool
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pool"
+
+  /admin/pools/{poolId}/clone:
+    post:
+      operationId: adminClonePool
+      tags: [admin]
+      summary: Clone a pool into a new pending draft (admin)
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "201":
+          description: Cloned pool
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pool"
+
+  /admin/pools/{poolId}/history:
+    get:
+      operationId: adminGetPoolHistory
+      tags: [admin]
+      summary: Get full history for a pool (admin)
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Pool history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PoolHistory"
+
+  /admin/pools/{poolId}/draw:
+    post:
+      operationId: adminRunDraw
+      tags: [admin]
+      summary: Run the draw for a pool (admin)
+      parameters:
+        - name: poolId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Draw result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrawResult"
+
+  /admin/fraud/events:
+    get:
+      operationId: adminListFraudEvents
+      tags: [admin]
+      summary: List fraud events with optional filters (admin)
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+        - name: severity
+          in: query
+          schema:
+            type: string
+        - name: resolved
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Paginated fraud events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudEventList"
+
+  /admin/fraud/users:
+    get:
+      operationId: adminListFraudUsers
+      tags: [admin]
+      summary: Top 50 users by risk score (admin)
+      responses:
+        "200":
+          description: At-risk users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FraudUser"
+
+  /admin/fraud/events/{eventId}/resolve:
+    post:
+      operationId: adminResolveFraudEvent
+      tags: [admin]
+      summary: Mark a fraud event as resolved (admin)
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Resolved fraud event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudEvent"
+        "404":
+          description: Event not found or already resolved
+
+  /admin/fraud/stats:
+    get:
+      operationId: adminGetFraudStats
+      tags: [admin]
+      summary: Fraud detection stats for the last 30 days (admin)
+      responses:
+        "200":
+          description: Fraud statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FraudStats"
+
+  /admin/stats:
+    get:
+      operationId: adminGetStats
+      tags: [admin]
+      summary: Get platform revenue and user stats (admin)
+      responses:
+        "200":
+          description: Admin stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+
+  /admin/users:
+    get:
+      operationId: adminListUsers
+      tags: [admin]
+      summary: List all users with subscription status (admin)
+      responses:
+        "200":
+          description: Users list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserAdmin"
+
+  /admin/users/{userId}:
+    get:
+      operationId: adminGetUserDetail
+      tags: [admin]
+      summary: Get full user detail including wallet and KYC (admin)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Full user detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+        "404":
+          description: User not found
+    patch:
+      operationId: adminUpdateUser
+      tags: [admin]
+      summary: Update a user's tier or admin status (admin)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUserUpdate"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserAdmin"
+        "404":
+          description: User not found
+
+  /admin/users/{userId}/wallet/adjust:
+    post:
+      operationId: adminAdjustUserWallet
+      tags: [admin]
+      summary: Credit or debit a user's wallet balance (admin)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WalletAdjustInput"
+      responses:
+        "200":
+          description: New wallet balance
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [balancePaise]
+                properties:
+                  balancePaise:
+                    type: integer
+        "400":
+          description: Bad request
+        "404":
+          description: User not found
+
+  /admin/winners:
+    get:
+      operationId: adminListWinners
+      tags: [admin]
+      summary: List all win entries with payout status (admin)
+      responses:
+        "200":
+          description: Win entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WinEntryAdmin"
+
+  /admin/winners/{entryId}/payout:
+    patch:
+      operationId: adminMarkPayout
+      tags: [admin]
+      summary: Mark a win entry as paid out (admin)
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WinEntryAdmin"
+        "404":
+          description: Entry not found
+
+  /admin/users/{userId}/ban:
+    post:
+      operationId: adminBanUser
+      tags: [admin]
+      summary: Ban a user with reason and optional expiry
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BanInput"
+      responses:
+        "200":
+          description: User banned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BanResult"
+        "404":
+          description: User not found
+
+  /admin/users/{userId}/unban:
+    post:
+      operationId: adminUnbanUser
+      tags: [admin]
+      summary: Remove a ban from a user
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User unbanned
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [userId, banned]
+                properties:
+                  userId:
+                    type: integer
+                  banned:
+                    type: boolean
+        "404":
+          description: User not found
+
+  /admin/users/bulk-credit:
+    post:
+      operationId: adminBulkCreditWallets
+      tags: [admin]
+      summary: Credit or debit wallets for multiple users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkCreditInput"
+      responses:
+        "200":
+          description: Bulk result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkOpResult"
+
+  /admin/users/bulk-set-tier:
+    post:
+      operationId: adminBulkSetTier
+      tags: [admin]
+      summary: Set the tier for multiple users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkSetTierInput"
+      responses:
+        "200":
+          description: Bulk result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkOpResult"
+
+  /admin/users/bulk-ban:
+    post:
+      operationId: adminBulkBanUsers
+      tags: [admin]
+      summary: Ban multiple users with a reason
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkBanInput"
+      responses:
+        "200":
+          description: Bulk result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkOpResult"
+
+  /admin/users/{userId}/activity:
+    get:
+      operationId: adminGetUserActivity
+      tags: [admin]
+      summary: Get chronological activity timeline for a user
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Activity feed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserActivityFeed"
+        "404":
+          description: User not found
+
+  /admin/launch-config:
+    get:
+      operationId: adminGetLaunchConfig
+      tags: [admin]
+      summary: Get launch event configuration
+      responses:
+        "200":
+          description: Current launch config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LaunchConfig"
+    post:
+      operationId: adminSetLaunchConfig
+      tags: [admin]
+      summary: Update launch event configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LaunchConfigInput"
+      responses:
+        "200":
+          description: Updated config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LaunchConfig"
+
+  /admin/subscriptions:
+    get:
+      operationId: adminListSubscriptions
+      tags: [admin]
+      summary: List all subscribers with status, expiry and days left
+      responses:
+        "200":
+          description: Subscriber list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminSubscriber"
+
+  /admin/subscriptions/{userId}/grant:
+    post:
+      operationId: adminGrantSubscription
+      tags: [admin]
+      summary: Manually grant or extend a subscription
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantSubscriptionInput"
+      responses:
+        "200":
+          description: Updated subscriber record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSubscriber"
+
+  /admin/subscriptions/{userId}:
+    delete:
+      operationId: adminCancelSubscription
+      tags: [admin]
+      summary: Cancel a user's subscription (revert to free)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Subscription cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  userId:
+                    type: integer
+
+  /admin/analytics/revenue:
+    get:
+      operationId: adminGetAnalyticsRevenue
+      tags: [admin]
+      summary: Daily wallet subscription revenue for past N days plus MRR
+      parameters:
+        - in: query
+          name: days
+          schema:
+            type: integer
+            enum: [7, 30, 90]
+            default: 30
+          required: false
+          description: Number of days to look back (7, 30, or 90)
+      responses:
+        "200":
+          description: Revenue analytics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAnalyticsRevenue"
+
+  /admin/analytics/subscriptions:
+    get:
+      operationId: adminGetAnalyticsSubscriptions
+      tags: [admin]
+      summary: Current tier snapshot and weekly new-user growth
+      responses:
+        "200":
+          description: Subscription analytics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAnalyticsSubscriptions"
+
+  /admin/analytics/churn:
+    get:
+      operationId: adminGetAnalyticsChurn
+      tags: [admin]
+      summary: Users with expired subscriptions now on free tier
+      responses:
+        "200":
+          description: Churn data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAnalyticsChurn"
+
+  /admin/analytics/tickets:
+    get:
+      operationId: adminGetAnalyticsTickets
+      tags: [admin]
+      summary: Ticket distribution buckets and bonus vs base for active pool
+      responses:
+        "200":
+          description: Ticket distribution
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAnalyticsTickets"
+
+  /admin/reset-launch-data:
+    post:
+      operationId: adminResetLaunchData
+      tags: [admin]
+      summary: Delete all pools, tickets, draws, and win entries (pre-launch reset)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetLaunchDataRequest"
+      responses:
+        "200":
+          description: Reset complete
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResetLaunchDataResponse"
+
+  /admin/tickets/stats:
+    get:
+      operationId: adminGetTicketStats
+      tags: [admin]
+      summary: Get ticket engine stats — totals, bonus vs base, top holders
+      responses:
+        "200":
+          description: Ticket statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTicketStats"
+
+  /admin/tickets:
+    get:
+      operationId: adminListTickets
+      tags: [admin]
+      summary: List tickets with optional filters
+      parameters:
+        - in: query
+          name: poolId
+          schema:
+            type: integer
+        - in: query
+          name: userId
+          schema:
+            type: integer
+        - in: query
+          name: source
+          schema:
+            type: string
+            enum: [base, bonus]
+        - in: query
+          name: limit
+          schema:
+            type: integer
+        - in: query
+          name: offset
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Ticket list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTicketList"
+
+  /admin/tickets/issue:
+    post:
+      operationId: adminIssueTickets
+      tags: [admin]
+      summary: Issue bonus tickets to a user for the active pool
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminIssueTicketsRequest"
+      responses:
+        "200":
+          description: Tickets issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminIssueTicketsResponse"
+
+  /admin/tickets/void-bulk:
+    post:
+      operationId: adminVoidBulkTickets
+      tags: [admin]
+      summary: Void all tickets for a user or pool
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminVoidBulkRequest"
+      responses:
+        "200":
+          description: Bulk void result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminVoidBulkResponse"
+
+  /admin/tickets/{ticketId}:
+    delete:
+      operationId: adminVoidTicket
+      tags: [admin]
+      summary: Void a single ticket by ID
+      parameters:
+        - in: path
+          name: ticketId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Ticket voided
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminVoidTicketResponse"
+
+  /notifications:
+    get:
+      operationId: getNotifications
+      tags: [users]
+      summary: Get notifications for the current user
+      responses:
+        "200":
+          description: Notification list with unread count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationList"
+
+  /notifications/{id}/read:
+    post:
+      operationId: markNotificationRead
+      tags: [users]
+      summary: Mark a single notification as read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Marked as read
+
+  /notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags: [users]
+      summary: Mark all notifications as read
+      responses:
+        "200":
+          description: All marked as read
+
+  /admin/notifications:
+    get:
+      operationId: adminListNotifications
+      tags: [admin]
+      summary: List all sent notifications with read counts
+      responses:
+        "200":
+          description: Notifications list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminNotification"
+    delete:
+      operationId: adminClearNotifications
+      tags: [admin]
+      summary: Delete all notifications
+      responses:
+        "200":
+          description: All notifications cleared
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+    post:
+      operationId: adminSendNotification
+      tags: [admin]
+      summary: Send a new notification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationInput"
+      responses:
+        "201":
+          description: Notification sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminNotification"
+
+  /admin/notifications/{id}:
+    delete:
+      operationId: adminDeleteNotification
+      tags: [admin]
+      summary: Delete a notification
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+
+  /admin/tests/run:
+    get:
+      operationId: adminRunTests
+      tags: [admin]
+      summary: Run all system health checks and return results
+      responses:
+        "200":
+          description: Test results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestSuiteResult"
+
+  /admin/marketing/smtp-config:
+    get:
+      operationId: adminGetSmtpConfig
+      tags: [admin]
+      summary: Get SMTP email configuration (password redacted)
+      responses:
+        "200":
+          description: SMTP config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmtpConfig"
+    post:
+      operationId: adminSetSmtpConfig
+      tags: [admin]
+      summary: Save SMTP email configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmtpConfigInput"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+
+  /admin/marketing/smtp-test:
+    post:
+      operationId: adminVerifySmtp
+      tags: [admin]
+      summary: Send a test email to verify SMTP config
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [toEmail]
+              properties:
+                toEmail:
+                  type: string
+      responses:
+        "200":
+          description: Test result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, message]
+                properties:
+                  ok:
+                    type: boolean
+                  message:
+                    type: string
+
+  /admin/marketing/send-email:
+    post:
+      operationId: adminSendEmailCampaign
+      tags: [admin]
+      summary: Send a bulk email campaign to subscribers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailCampaignInput"
+      responses:
+        "200":
+          description: Send result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailCampaignResult"
+
+  /admin/marketing/email-log:
+    get:
+      operationId: adminGetEmailLog
+      tags: [admin]
+      summary: Get recent email campaign history
+      responses:
+        "200":
+          description: Campaign log
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EmailCampaignLogEntry"
+
+  /admin/marketing/seo-config:
+    get:
+      operationId: adminGetSeoConfig
+      tags: [admin]
+      summary: Get SEO configuration
+      responses:
+        "200":
+          description: SEO config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeoConfig"
+    post:
+      operationId: adminSetSeoConfig
+      tags: [admin]
+      summary: Save SEO configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeoConfig"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok:
+                    type: boolean
+                  updated:
+                    type: integer
+
+  /seo:
+    get:
+      operationId: getSeoConfig
+      tags: [public]
+      summary: Get public SEO config for meta tag injection
+      responses:
+        "200":
+          description: SEO config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeoConfig"
+
+  /admin/engine/status:
+    get:
+      operationId: adminGetEngineStatus
+      tags: [admin]
+      summary: Get pool engine scheduler status and live pot breakdown
+      responses:
+        "200":
+          description: Engine status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EngineStatus"
+
+  /admin/engine/config:
+    get:
+      operationId: adminGetEngineConfig
+      tags: [admin]
+      summary: Get engine calculation config and defaults
+      responses:
+        "200":
+          description: Engine config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EngineConfigResponse"
+    post:
+      operationId: adminSetEngineConfig
+      tags: [admin]
+      summary: Update engine calculation config (partial update)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EngineConfig"
+      responses:
+        "200":
+          description: Updated config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EngineConfigResponse"
+
+  /admin/engine/start:
+    post:
+      operationId: adminStartEngine
+      tags: [admin]
+      summary: Start (or resume) the scheduler
+      responses:
+        "200":
+          description: Scheduler state after start
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EngineControlResult"
+
+  /admin/engine/stop:
+    post:
+      operationId: adminStopEngine
+      tags: [admin]
+      summary: Stop the scheduler
+      responses:
+        "200":
+          description: Scheduler state after stop
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EngineControlResult"
+
+  /admin/engine/set-mode:
+    post:
+      operationId: adminSetEngineMode
+      tags: [admin]
+      summary: Set engine mode (paused or daily)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EngineModeInput"
+      responses:
+        "200":
+          description: Mode updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EngineControlResult"
+
+  /admin/engine/run-cycle:
+    post:
+      operationId: adminRunEngineCycle
+      tags: [admin]
+      summary: Manually trigger daily pool creation and ticket distribution
+      responses:
+        "200":
+          description: Cycle result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EngineCycleResult"
+
+  /admin/engine/run-draw:
+    post:
+      operationId: adminRunEngineDraw
+      tags: [admin]
+      summary: Manually trigger draw for any overdue active pool
+      responses:
+        "200":
+          description: Draw result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EngineDrawResult"
+
+  /checkin/status:
+    get:
+      operationId: getCheckinStatus
+      tags: [checkin]
+      summary: Get today's check-in status and current streak
+      responses:
+        "200":
+          description: Check-in status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckinStatus"
+
+  /checkin:
+    post:
+      operationId: doCheckin
+      tags: [checkin]
+      summary: Perform daily check-in and earn bonus tickets
+      responses:
+        "200":
+          description: Check-in result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckinResult"
+        "409":
+          description: Already checked in today
+
+  /push/vapid-public-key:
+    get:
+      operationId: getPushVapidPublicKey
+      tags: [push]
+      summary: Get the VAPID public key for push subscription
+      responses:
+        "200":
+          description: VAPID public key
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [publicKey]
+                properties:
+                  publicKey:
+                    type: string
+
+  /push/subscribe:
+    post:
+      operationId: subscribePush
+      tags: [push]
+      summary: Subscribe to web push notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushSubscribeRequest"
+      responses:
+        "200":
+          description: Subscribed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subscribed:
+                    type: boolean
+
+  /push/unsubscribe:
+    delete:
+      operationId: unsubscribePush
+      tags: [push]
+      summary: Unsubscribe from web push notifications
+      responses:
+        "200":
+          description: Unsubscribed
+
+  /games/spin:
+    get:
+      operationId: getSpinStatus
+      tags: [games]
+      summary: Get today's spin status for current user
+      responses:
+        "200":
+          description: Spin status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpinStatus"
+    post:
+      operationId: runSpin
+      tags: [games]
+      summary: Spin the wheel (once per day)
+      responses:
+        "200":
+          description: Spin result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpinResult"
+
+  /games/quiz:
+    get:
+      operationId: getQuiz
+      tags: [games]
+      summary: Get today's quiz question
+      responses:
+        "200":
+          description: Today's quiz
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizQuestion"
+    post:
+      operationId: submitQuizAnswer
+      tags: [games]
+      summary: Submit answer for today's quiz
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuizAnswerInput"
+      responses:
+        "200":
+          description: Quiz result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizResult"
+
+  /games/scratch:
+    get:
+      operationId: getScratchStatus
+      tags: [games]
+      summary: Get today's scratch card status
+      responses:
+        "200":
+          description: Scratch card status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScratchStatus"
+    post:
+      operationId: playScratch
+      tags: [games]
+      summary: Play today's scratch card — reveals all 4 cells and grants tickets
+      responses:
+        "200":
+          description: Scratch card result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScratchResult"
+
+  /games/guess:
+    get:
+      operationId: getGuessStatus
+      tags: [games]
+      summary: Get today's lucky number game status
+      responses:
+        "200":
+          description: Guess status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuessStatus"
+    post:
+      operationId: playGuess
+      tags: [games]
+      summary: Submit a lucky number guess (1-9)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayGuessRequest"
+      responses:
+        "200":
+          description: Guess result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuessResult"
+
+  /games/word:
+    get:
+      operationId: getWordStatus
+      tags: [games]
+      summary: Get today's word scramble status and scrambled word
+      responses:
+        "200":
+          description: Word scramble status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WordStatus"
+    post:
+      operationId: playWord
+      tags: [games]
+      summary: Submit word scramble answer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayWordRequest"
+      responses:
+        "200":
+          description: Word scramble result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WordResult"
+
+  /games/math:
+    get:
+      operationId: getMathStatus
+      tags: [games]
+      summary: Get today's math challenge question and play status
+      responses:
+        "200":
+          description: Math challenge status and question
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MathStatus"
+    post:
+      operationId: playMath
+      tags: [games]
+      summary: Submit answer for today's math challenge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayMathRequest"
+      responses:
+        "200":
+          description: Math challenge result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MathResult"
+
+  /games/wordle:
+    get:
+      operationId: getWordleStatus
+      tags: [games]
+      summary: Get today's Wordle game status
+      responses:
+        "200":
+          description: Wordle status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WordleStatus"
+    post:
+      operationId: playWordleGuess
+      tags: [games]
+      summary: Submit a Wordle guess and get per-letter colour results
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayWordleRequest"
+      responses:
+        "200":
+          description: Wordle guess result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WordleGuessResult"
+
+  /games/hol:
+    get:
+      operationId: getHolStatus
+      tags: [games]
+      summary: Get today's Higher or Lower game status and number sequence
+      responses:
+        "200":
+          description: HOL status and today's numbers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HolStatus"
+    post:
+      operationId: playHol
+      tags: [games]
+      summary: Submit Higher or Lower guesses and claim streak reward
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayHolRequest"
+      responses:
+        "200":
+          description: HOL result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HolResult"
+
+  /games/memory:
+    get:
+      operationId: getMemoryStatus
+      tags: [games]
+      summary: Get today's Memory Card Match game status
+      responses:
+        "200":
+          description: Memory game status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemoryStatus"
+    post:
+      operationId: playMemory
+      tags: [games]
+      summary: Record Memory Card Match completion and claim tickets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlayMemoryRequest"
+      responses:
+        "200":
+          description: Memory game result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemoryResult"
+
+  /tasks:
+    get:
+      operationId: getTasks
+      tags: [games]
+      summary: Get all active one-time social tasks with per-user completion status
+      responses:
+        "200":
+          description: Task list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserTask"
+
+  /tasks/{taskId}/redirect:
+    get:
+      operationId: recordTaskClick
+      tags: [games]
+      summary: Record that the user visited a task link then redirect to the external URL
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "302":
+          description: Redirect to external task URL after recording the visit
+        "404":
+          description: Task not found
+
+  /tasks/{taskId}/complete:
+    post:
+      operationId: completeTask
+      tags: [games]
+      summary: Claim reward for completing a one-time social task
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Claim result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskClaimResult"
+        "403":
+          description: Link not yet visited — call GET /tasks/:taskId/redirect first
+        "409":
+          description: Already claimed
+
+  /admin/tasks:
+    get:
+      operationId: adminListTasks
+      tags: [admin]
+      summary: List all social tasks with completion counts (admin)
+      responses:
+        "200":
+          description: Task list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminTask"
+    post:
+      operationId: adminCreateTask
+      tags: [admin]
+      summary: Create a new social task (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskInput"
+      responses:
+        "201":
+          description: Created task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTask"
+
+  /admin/tasks/{taskId}:
+    patch:
+      operationId: adminUpdateTask
+      tags: [admin]
+      summary: Update a social task (admin)
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskPatch"
+      responses:
+        "200":
+          description: Updated task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTask"
+    delete:
+      operationId: adminDeleteTask
+      tags: [admin]
+      summary: Soft-delete a social task — marks inactive (admin)
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+
+  /social-tasks/today:
+    get:
+      operationId: getSocialTasksToday
+      tags: [games]
+      summary: Get today's social task completion status for all task types
+      responses:
+        "200":
+          description: Social task statuses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialTasksStatus"
+
+  /social-tasks/claim:
+    post:
+      operationId: claimSocialTask
+      tags: [games]
+      summary: Claim reward for completing a social sharing task today
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimSocialTaskRequest"
+      responses:
+        "200":
+          description: Claim result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimSocialTaskResponse"
+        "409":
+          description: Already claimed today
+
+  /referral/my:
+    get:
+      operationId: getMyReferral
+      tags: [games]
+      summary: Get my referral code and stats
+      responses:
+        "200":
+          description: Referral info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralInfo"
+
+  /referral/history:
+    get:
+      operationId: getMyReferralHistory
+      tags: [games]
+      summary: Get list of users I have referred
+      responses:
+        "200":
+          description: Referral history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReferralHistoryEntry"
+
+  /referral/apply:
+    post:
+      operationId: applyReferral
+      tags: [games]
+      summary: Apply a referral code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferralApplyInput"
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralApplyResult"
+
+  /referral/team:
+    get:
+      operationId: getReferralTeam
+      tags: [games]
+      summary: Get downline team per level
+      responses:
+        "200":
+          description: Team data per level
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReferralTeamLevel"
+
+  /storage/uploads/request-url:
+    post:
+      tags: [Storage]
+      operationId: requestUploadUrl
+      summary: Request a presigned URL for file upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadUrlRequest'
+      responses:
+        '200':
+          description: Presigned upload URL generated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadUrlResponse'
+
+  /storage/public-objects/{filePath}:
+    get:
+      tags: [Storage]
+      operationId: getPublicObject
+      summary: Serve a public asset
+      parameters:
+        - name: filePath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Object content
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+
+  /storage/objects/{objectPath}:
+    get:
+      tags: [Storage]
+      operationId: getStorageObject
+      summary: Serve a private object entity
+      parameters:
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Object content
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+
+  /kyc/status:
+    get:
+      tags: [kyc]
+      operationId: getKycStatus
+      summary: Get current user KYC status
+      responses:
+        "200":
+          description: KYC status or null
+          content:
+            application/json:
+              schema:
+                nullable: true
+                oneOf:
+                  - $ref: "#/components/schemas/KycStatus"
+                  - type: "null"
+
+  /kyc/submit:
+    post:
+      tags: [kyc]
+      operationId: submitKyc
+      summary: Submit KYC documents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KycSubmitRequest"
+      responses:
+        "200":
+          description: Submission result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KycSubmitResult"
+
+  /wallet/balance:
+    get:
+      tags: [wallet]
+      operationId: getWalletBalance
+      summary: Get wallet balance
+      responses:
+        "200":
+          description: Wallet balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletBalance"
+
+  /wallet/transactions:
+    get:
+      tags: [wallet]
+      operationId: getWalletTransactions
+      summary: Get wallet transaction history
+      responses:
+        "200":
+          description: Transaction list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WalletTransaction"
+
+  /wallet/deposit:
+    post:
+      tags: [wallet]
+      operationId: createDeposit
+      summary: Create a UPI deposit request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepositRequest"
+      responses:
+        "200":
+          description: Deposit transaction with UPI instructions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepositResponse"
+
+  /wallet/deposits/{id}/utr:
+    patch:
+      tags: [wallet]
+      operationId: submitDepositUtr
+      summary: Submit UTR reference after making UPI payment
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepositUtrInput"
+      responses:
+        "200":
+          description: Updated deposit transaction
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /wallet/topup/create-order:
+    post:
+      tags: [wallet]
+      operationId: createTopupOrder
+      summary: Create a Cashfree order for wallet top-up
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WalletTopupOrderRequest"
+      responses:
+        "200":
+          description: Cashfree order details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletTopupOrderResponse"
+
+  /wallet/topup/verify:
+    post:
+      tags: [wallet]
+      operationId: verifyTopup
+      summary: Verify Cashfree payment and credit wallet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WalletTopupVerifyRequest"
+      responses:
+        "200":
+          description: Wallet credited successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletTopupVerifyResponse"
+
+  /wallet/withdraw:
+    post:
+      tags: [wallet]
+      operationId: createWithdrawal
+      summary: Request a UPI withdrawal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawRequest"
+      responses:
+        "200":
+          description: Withdrawal transaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WalletTransaction"
+
+  /wallet/withdraw/{id}:
+    delete:
+      tags: [wallet]
+      operationId: cancelWithdrawal
+      summary: Cancel a pending withdrawal and refund the balance
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Withdrawal cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  newBalancePaise:
+                    type: integer
+        "404":
+          description: Transaction not found
+        "409":
+          description: Already processed
+
+  /admin/users/search:
+    get:
+      operationId: adminSearchUsers
+      tags: [admin]
+      summary: Search users by name or email (admin)
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 10
+      responses:
+        "200":
+          description: Matching users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminUserSearchResult"
+
+  /admin/referrals/leaderboard:
+    get:
+      operationId: adminGetReferralLeaderboard
+      tags: [admin]
+      summary: Top 20 referrers by accepted referral count (admin)
+      responses:
+        "200":
+          description: Leaderboard
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReferralLeaderboardEntry"
+
+  /admin/referrals/tree:
+    get:
+      operationId: adminGetReferralTree
+      tags: [admin]
+      summary: Get up to 10-level referral tree for a user (admin)
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: depth
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 5
+            maximum: 10
+      responses:
+        "200":
+          description: Referral tree
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralTreeNode"
+        "404":
+          description: User not found
+
+  /admin/referrals/attribute:
+    post:
+      operationId: adminAttributeReferral
+      tags: [admin]
+      summary: Manually attribute a referee to a referrer (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferralAttributionInput"
+      responses:
+        "200":
+          description: Created attribution
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralAttributionResult"
+        "409":
+          description: Already attributed
+
+  /admin/referrals/config:
+    get:
+      operationId: adminGetReferralConfig
+      tags: [admin]
+      summary: Get referral bonus ticket config (admin)
+      responses:
+        "200":
+          description: Config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralConfig"
+    put:
+      operationId: adminSetReferralConfig
+      tags: [admin]
+      summary: Update referral bonus ticket config (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReferralConfig"
+      responses:
+        "200":
+          description: Updated config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralConfig"
+
+  /admin/system/health:
+    get:
+      operationId: adminGetSystemHealth
+      tags: [admin]
+      summary: Live DB ping, uptime, memory, and active pool status (admin)
+      responses:
+        "200":
+          description: System health
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSystemHealth"
+
+  /admin/system/errors:
+    get:
+      operationId: adminGetSystemErrors
+      tags: [admin]
+      summary: Last 50 server-side errors from in-memory buffer (admin)
+      responses:
+        "200":
+          description: Error log
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminSystemError"
+
+  /admin/system/audit:
+    get:
+      operationId: adminGetAuditLog
+      tags: [admin]
+      summary: Paginated admin audit log with optional action/admin filters (admin)
+      parameters:
+        - in: query
+          name: action
+          schema:
+            type: string
+        - in: query
+          name: adminEmail
+          schema:
+            type: string
+        - in: query
+          name: limit
+          schema:
+            type: integer
+        - in: query
+          name: offset
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Audit log
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAuditList"
+
+  /admin/kyc:
+    get:
+      tags: [admin]
+      operationId: adminListKyc
+      summary: List all KYC submissions (admin)
+      responses:
+        "200":
+          description: KYC submissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminKycEntry"
+
+  /admin/kyc/{id}:
+    patch:
+      tags: [admin]
+      operationId: adminReviewKyc
+      summary: Approve or reject a KYC submission (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KycReviewInput"
+      responses:
+        "200":
+          description: Updated submission
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /admin/withdrawals:
+    get:
+      tags: [admin]
+      operationId: adminListWithdrawals
+      summary: List pending withdrawal requests (admin)
+      responses:
+        "200":
+          description: Pending withdrawals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminWithdrawalEntry"
+
+  /admin/withdrawals/{id}/process:
+    patch:
+      tags: [admin]
+      operationId: adminProcessWithdrawal
+      summary: Approve or fail a withdrawal (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithdrawalProcessInput"
+      responses:
+        "200":
+          description: Updated transaction
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /admin/deposits/config:
+    get:
+      tags: [admin]
+      operationId: adminGetDepositConfig
+      summary: Get merchant UPI configuration (admin)
+      responses:
+        "200":
+          description: Current merchant UPI config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MerchantUpiConfig"
+    patch:
+      tags: [admin]
+      operationId: adminSetDepositConfig
+      summary: Update merchant UPI ID (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MerchantUpiConfig"
+      responses:
+        "200":
+          description: Updated config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MerchantUpiConfig"
+
+  /admin/deposits:
+    get:
+      tags: [admin]
+      operationId: adminListDeposits
+      summary: List pending manual UPI deposit requests (admin)
+      responses:
+        "200":
+          description: Pending manual deposits
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminDepositEntry"
+
+  /admin/deposits/{id}/process:
+    patch:
+      tags: [admin]
+      operationId: adminProcessDeposit
+      summary: Approve or reject a manual UPI deposit (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepositProcessInput"
+      responses:
+        "200":
+          description: Updated transaction
+          content:
+            application/json:
+              schema:
+                type: object
+
+  # ─── Public content endpoints ─────────────────────────────────────────────
+
+  /content/banner:
+    get:
+      operationId: getContentBanner
+      tags: [admin]
+      summary: Get sitewide banner (public)
+      responses:
+        "200":
+          description: Current banner or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteBanner"
+
+  /content/blog:
+    get:
+      operationId: listBlogPosts
+      tags: [admin]
+      summary: List published blog posts (public)
+      responses:
+        "200":
+          description: Published posts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BlogPost"
+
+  /content/blog/{slug}:
+    get:
+      operationId: getBlogPost
+      tags: [admin]
+      summary: Get a single published blog post by slug (public)
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Blog post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlogPost"
+        "404":
+          description: Not found
+
+  /content/faq:
+    get:
+      operationId: listFaqEntries
+      tags: [admin]
+      summary: List FAQ entries ordered by position (public)
+      responses:
+        "200":
+          description: FAQ entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FaqEntry"
+
+  # ─── Admin content endpoints ───────────────────────────────────────────────
+
+  /admin/content/posts:
+    get:
+      operationId: adminListBlogPosts
+      tags: [admin]
+      summary: List all blog posts including drafts (admin)
+      responses:
+        "200":
+          description: All posts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BlogPost"
+    post:
+      operationId: adminCreateBlogPost
+      tags: [admin]
+      summary: Create a new blog post (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlogPostInput"
+      responses:
+        "201":
+          description: Created post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlogPost"
+
+  /admin/content/posts/{id}:
+    get:
+      operationId: adminGetBlogPost
+      tags: [admin]
+      summary: Get a single blog post by id (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Blog post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlogPost"
+    put:
+      operationId: adminUpdateBlogPost
+      tags: [admin]
+      summary: Update a blog post (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlogPostInput"
+      responses:
+        "200":
+          description: Updated post
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlogPost"
+    delete:
+      operationId: adminDeleteBlogPost
+      tags: [admin]
+      summary: Delete a blog post (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /admin/content/banner:
+    get:
+      operationId: adminGetBanner
+      tags: [admin]
+      summary: Get current sitewide banner (admin)
+      responses:
+        "200":
+          description: Banner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteBanner"
+    put:
+      operationId: adminSetBanner
+      tags: [admin]
+      summary: Set or update sitewide banner (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteBannerInput"
+      responses:
+        "200":
+          description: Updated banner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteBanner"
+
+  /admin/content/faq:
+    get:
+      operationId: adminListFaq
+      tags: [admin]
+      summary: List all FAQ entries (admin)
+      responses:
+        "200":
+          description: FAQ entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FaqEntry"
+    post:
+      operationId: adminCreateFaqEntry
+      tags: [admin]
+      summary: Create a FAQ entry (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FaqEntryInput"
+      responses:
+        "201":
+          description: Created entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FaqEntry"
+
+  /admin/content/faq/{id}:
+    put:
+      operationId: adminUpdateFaqEntry
+      tags: [admin]
+      summary: Update a FAQ entry (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FaqEntryInput"
+      responses:
+        "200":
+          description: Updated entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FaqEntry"
+    delete:
+      operationId: adminDeleteFaqEntry
+      tags: [admin]
+      summary: Delete a FAQ entry (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /admin/export/users:
+    get:
+      operationId: adminExportUsers
+      tags: [admin]
+      summary: Export all users as CSV (admin)
+      responses:
+        "200":
+          description: CSV file download
+          content:
+            text/csv:
+              schema:
+                type: string
+
+  /admin/export/winners:
+    get:
+      operationId: adminExportWinners
+      tags: [admin]
+      summary: Export all win entries as CSV (admin)
+      responses:
+        "200":
+          description: CSV file download
+          content:
+            text/csv:
+              schema:
+                type: string
+
+  /admin/export/kyc:
+    get:
+      operationId: adminExportKyc
+      tags: [admin]
+      summary: Export all KYC submissions as CSV (admin)
+      responses:
+        "200":
+          description: CSV file download
+          content:
+            text/csv:
+              schema:
+                type: string
+
+  /admin/export/withdrawals:
+    get:
+      operationId: adminExportWithdrawals
+      tags: [admin]
+      summary: Export all withdrawal transactions as CSV (admin)
+      responses:
+        "200":
+          description: CSV file download
+          content:
+            text/csv:
+              schema:
+                type: string
+
+  /admin/export/tickets:
+    get:
+      operationId: adminExportTickets
+      tags: [admin]
+      summary: Export all active pool tickets as CSV (admin)
+      responses:
+        "200":
+          description: CSV file download
+          content:
+            text/csv:
+              schema:
+                type: string
+
+  /admin/winners/{winEntryId}/certificate:
+    get:
+      operationId: adminGetWinnerCertificate
+      tags: [admin]
+      summary: Get print-ready HTML certificate for a win entry (admin)
+      parameters:
+        - name: winEntryId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: HTML certificate page
+          content:
+            text/html:
+              schema:
+                type: string
+        "404":
+          description: Win entry not found
+
+components:
+  schemas:
+    CheckinStatus:
+      type: object
+      required: [checkedInToday, streak, nextBonus]
+      properties:
+        checkedInToday:
+          type: boolean
+        streak:
+          type: integer
+        nextBonus:
+          type: integer
+
+    CheckinResult:
+      type: object
+      required: [streak, bonusTickets, ticketsAdded, checkedInToday]
+      properties:
+        streak:
+          type: integer
+        bonusTickets:
+          type: integer
+        ticketsAdded:
+          type: integer
+        checkedInToday:
+          type: boolean
+
+    PushSubscribeRequest:
+      type: object
+      required: [endpoint, keys]
+      properties:
+        endpoint:
+          type: string
+        keys:
+          type: object
+          required: [p256dh, auth]
+          properties:
+            p256dh:
+              type: string
+            auth:
+              type: string
+
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+
+    User:
+      type: object
+      required: [id, clerkId, email, ticketsPerDay, tier, createdAt, onboardingCompleted]
+      properties:
+        id:
+          type: integer
+        clerkId:
+          type: string
+        email:
+          type: string
+        name:
+          type: ["string", "null"]
+        tier:
+          type: string
+          enum: [free, basic, standard, premium]
+        ticketsPerDay:
+          type: integer
+        isAdmin:
+          type: boolean
+        referralCode:
+          type: ["string", "null"]
+        stripeCustomerId:
+          type: ["string", "null"]
+        stripeSubscriptionId:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        dateOfBirth:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        state:
+          type: ["string", "null"]
+        onboardingCompleted:
+          type: boolean
+        createdAt:
+          type: string
+
+    UpdateProfileInput:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        dateOfBirth:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        onboardingCompleted:
+          type: boolean
+
+    PotTierBreakdown:
+      type: object
+      required: [tier, count, contribution, subtotal]
+      properties:
+        tier:
+          type: string
+        count:
+          type: integer
+        contribution:
+          type: number
+        subtotal:
+          type: number
+
+    PotBreakdown:
+      type: object
+      required: [basicCount, standardCount, premiumCount, totalSubscribers, dailyPot, breakdown]
+      properties:
+        basicCount:
+          type: integer
+        standardCount:
+          type: integer
+        premiumCount:
+          type: integer
+        totalSubscribers:
+          type: integer
+        dailyPot:
+          type: number
+        breakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/PotTierBreakdown"
+
+    SchedulerState:
+      type: object
+      required: [running, mode]
+      properties:
+        running:
+          type: boolean
+        mode:
+          type: string
+          enum: [paused, daily]
+        startedAt:
+          type: ["string", "null"]
+        lastTickAt:
+          type: ["string", "null"]
+        lastCycleAt:
+          type: ["string", "null"]
+        lastCycleResult:
+          type: ["object", "null"]
+        lastDrawAt:
+          type: ["string", "null"]
+        lastDrawResult:
+          type: ["object", "null"]
+        nextTickAt:
+          type: ["string", "null"]
+        errors:
+          type: array
+          items:
+            type: object
+
+    EngineConfig:
+      type: object
+      properties:
+        prizePct:
+          type: number
+          description: "% of monthly revenue allocated to prize pool (default 60)"
+        daysPerMonth:
+          type: number
+          description: "Divisor for monthly subscription to get daily pot (default 30)"
+        minPot:
+          type: number
+          description: "Minimum pot in ₹ (default 10)"
+        priceBasic:
+          type: number
+          description: "₹/month for Basic tier (default 30)"
+        priceStandard:
+          type: number
+          description: "₹/month for Standard tier (default 99)"
+        pricePremium:
+          type: number
+          description: "₹/month for Premium tier (default 299)"
+        grandPct:
+          type: number
+          description: "% of pot to grand prize winner (default 20)"
+        runnerPct:
+          type: number
+          description: "% of pot shared among runner-up winners (default 20)"
+        runnerCount:
+          type: number
+          description: "Number of runner-up winners (default 5)"
+        microPct:
+          type: number
+          description: "% of pot shared among micro winners (default 20)"
+        microCount:
+          type: number
+          description: "Number of micro winners (default 50)"
+        drawHourIST:
+          type: number
+          description: "Hour of day in IST (0-23) when draw fires (default 20 = 8 PM)"
+
+    EngineConfigResponse:
+      type: object
+      required: [config, defaults]
+      properties:
+        config:
+          $ref: "#/components/schemas/EngineConfig"
+        defaults:
+          $ref: "#/components/schemas/EngineConfig"
+
+    EngineModeInput:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          enum: [paused, daily]
+
+    EngineControlResult:
+      type: object
+      required: [ok, scheduler]
+      properties:
+        ok:
+          type: boolean
+        mode:
+          type: string
+          enum: [paused, daily]
+        scheduler:
+          $ref: "#/components/schemas/SchedulerState"
+
+    EngineStatus:
+      type: object
+      required: [scheduler, pot]
+      properties:
+        scheduler:
+          $ref: "#/components/schemas/SchedulerState"
+        pot:
+          $ref: "#/components/schemas/PotBreakdown"
+
+    EngineCycleResult:
+      type: object
+      required: [poolId, distributed]
+      properties:
+        poolId:
+          type: integer
+        distributed:
+          type: integer
+        potBreakdown:
+          $ref: "#/components/schemas/PotBreakdown"
+
+    EngineDrawResult:
+      type: object
+      required: [ran]
+      properties:
+        ran:
+          type: boolean
+        drawId:
+          type: integer
+        winnerCount:
+          type: integer
+
+    TestResult:
+      type: object
+      required: [name, status, message, durationMs]
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          enum: [pass, fail, warn]
+        message:
+          type: string
+        durationMs:
+          type: integer
+        details:
+          type: object
+          additionalProperties: true
+
+    TestSuiteResult:
+      type: object
+      required: [summary, results, ranAt]
+      properties:
+        summary:
+          type: object
+          required: [pass, fail, warn, total]
+          properties:
+            pass:
+              type: integer
+            fail:
+              type: integer
+            warn:
+              type: integer
+            total:
+              type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/TestResult"
+        ranAt:
+          type: string
+
+    SmtpConfig:
+      type: object
+      required: [host, port, user, fromName, provider, configured]
+      properties:
+        host:
+          type: string
+        port:
+          type: integer
+        user:
+          type: string
+        fromName:
+          type: string
+        provider:
+          type: string
+        configured:
+          type: boolean
+
+    SmtpConfigInput:
+      type: object
+      required: [host, user]
+      properties:
+        host:
+          type: string
+        port:
+          type: integer
+        user:
+          type: string
+        password:
+          type: string
+        fromName:
+          type: string
+        provider:
+          type: string
+
+    EmailCampaignInput:
+      type: object
+      required: [subject, htmlBody]
+      properties:
+        subject:
+          type: string
+        htmlBody:
+          type: string
+        textBody:
+          type: string
+        targetTier:
+          type: string
+          enum: [free, basic, standard, premium]
+        targetAll:
+          type: boolean
+
+    EmailCampaignResult:
+      type: object
+      required: [ok, sent, failed, total]
+      properties:
+        ok:
+          type: boolean
+        sent:
+          type: integer
+        failed:
+          type: integer
+        total:
+          type: integer
+
+    EmailCampaignLogEntry:
+      type: object
+      required: [id, subject, targetTier, sentCount, failedCount, sentAt]
+      properties:
+        id:
+          type: integer
+        subject:
+          type: string
+        targetTier:
+          type: string
+        sentCount:
+          type: integer
+        failedCount:
+          type: integer
+        sentAt:
+          type: string
+
+    SeoConfig:
+      type: object
+      properties:
+        seo_title:
+          type: string
+        seo_description:
+          type: string
+        seo_keywords:
+          type: string
+        seo_og_image:
+          type: string
+        seo_og_title:
+          type: string
+        seo_og_description:
+          type: string
+        seo_twitter_card:
+          type: string
+        seo_canonical_url:
+          type: string
+        seo_robots:
+          type: string
+
+    WalletAdjustInput:
+      type: object
+      required: [amountPaise, note]
+      properties:
+        amountPaise:
+          type: integer
+          description: Positive to credit, negative to debit
+        note:
+          type: string
+
+    UserDetail:
+      type: object
+      required: [id, clerkId, email, tier, ticketsPerDay, createdAt, emailVerified, walletBalancePaise, kycStatus, winCount]
+      properties:
+        id:
+          type: integer
+        clerkId:
+          type: string
+        email:
+          type: string
+        name:
+          type: ["string", "null"]
+        tier:
+          type: string
+        ticketsPerDay:
+          type: integer
+        isAdmin:
+          type: boolean
+        emailVerified:
+          type: boolean
+        stripeSubscriptionId:
+          type: ["string", "null"]
+        referralCode:
+          type: ["string", "null"]
+        referredBy:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        dateOfBirth:
+          type: ["string", "null"]
+        city:
+          type: ["string", "null"]
+        state:
+          type: ["string", "null"]
+        onboardingCompleted:
+          type: boolean
+        subscriptionPlan:
+          type: ["string", "null"]
+        subscriptionExpiresAt:
+          type: ["string", "null"]
+        checkinStreak:
+          type: integer
+        lastCheckinAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        walletBalancePaise:
+          type: integer
+        kycStatus:
+          type: ["string", "null"]
+          description: "pending | verified | rejected | null (no submission)"
+        winCount:
+          type: integer
+        bannedAt:
+          type: ["string", "null"]
+        bannedReason:
+          type: ["string", "null"]
+        banExpiresAt:
+          type: ["string", "null"]
+
+    AdminSubscriber:
+      type: object
+      required: [id, email, tier, ticketsPerDay, status, joinedAt]
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        name:
+          type: ["string", "null"]
+        tier:
+          type: string
+        plan:
+          type: ["string", "null"]
+        ticketsPerDay:
+          type: integer
+        expiresAt:
+          type: ["string", "null"]
+        daysLeft:
+          type: ["integer", "null"]
+        status:
+          type: string
+          enum: [active, expiring, expired, manual]
+        paymentRef:
+          type: ["string", "null"]
+        joinedAt:
+          type: string
+
+    GrantSubscriptionInput:
+      type: object
+      required: [planId]
+      properties:
+        planId:
+          type: string
+          enum: [basic, standard, premium]
+        days:
+          type: integer
+          minimum: 1
+          maximum: 365
+
+    AdminUserUpdate:
+      type: object
+      properties:
+        tier:
+          type: string
+          enum: [free, basic, standard, premium]
+        isAdmin:
+          type: boolean
+        ticketsPerDay:
+          type: integer
+
+    WinEntryAdmin:
+      type: object
+      required: [id, drawId, userId, userName, prizeType, prizeAmount, paidOut]
+      properties:
+        id:
+          type: integer
+        drawId:
+          type: integer
+        userId:
+          type: integer
+        userName:
+          type: string
+        prizeType:
+          type: string
+        prizeAmount:
+          type: integer
+        paidOut:
+          type: boolean
+        poolName:
+          type: ["string", "null"]
+        drawnAt:
+          type: ["string", "null"]
+        walletBalancePaise:
+          type: ["integer", "null"]
+          description: Winner's current wallet balance in paise
+
+    BanInput:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+        expiresAt:
+          type: string
+          nullable: true
+
+    BanResult:
+      type: object
+      required: [userId]
+      properties:
+        userId:
+          type: integer
+        bannedAt:
+          type: string
+          nullable: true
+        bannedReason:
+          type: string
+          nullable: true
+        banExpiresAt:
+          type: string
+          nullable: true
+
+    BulkCreditInput:
+      type: object
+      required: [userIds, amountPaise, note]
+      properties:
+        userIds:
+          type: array
+          items:
+            type: integer
+        amountPaise:
+          type: integer
+        note:
+          type: string
+
+    BulkSetTierInput:
+      type: object
+      required: [userIds, tier]
+      properties:
+        userIds:
+          type: array
+          items:
+            type: integer
+        tier:
+          type: string
+          enum: [free, basic, standard, premium]
+
+    BulkBanInput:
+      type: object
+      required: [userIds, reason]
+      properties:
+        userIds:
+          type: array
+          items:
+            type: integer
+        reason:
+          type: string
+
+    BulkOpResult:
+      type: object
+      required: [processed]
+      properties:
+        processed:
+          type: integer
+        total:
+          type: integer
+
+    ActivityEvent:
+      type: object
+      required: [type, description, timestamp]
+      properties:
+        type:
+          type: string
+        description:
+          type: string
+        timestamp:
+          type: string
+
+    UserActivityFeed:
+      type: object
+      required: [userId, events]
+      properties:
+        userId:
+          type: integer
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityEvent"
+
+    UserAdmin:
+      type: object
+      required: [id, clerkId, email, tier, ticketsPerDay, createdAt, emailVerified]
+      properties:
+        id:
+          type: integer
+        clerkId:
+          type: string
+        email:
+          type: string
+        name:
+          type: ["string", "null"]
+        tier:
+          type: string
+        ticketsPerDay:
+          type: integer
+        isAdmin:
+          type: boolean
+        emailVerified:
+          type: boolean
+        stripeSubscriptionId:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        bannedAt:
+          type: ["string", "null"]
+        bannedReason:
+          type: ["string", "null"]
+        banExpiresAt:
+          type: ["string", "null"]
+
+    SubscriptionInfo:
+      type: object
+      required: [tier, ticketsPerDay, status]
+      properties:
+        tier:
+          type: string
+          enum: [free, basic, standard, premium]
+        ticketsPerDay:
+          type: integer
+        planName:
+          type: ["string", "null"]
+        priceInr:
+          type: ["integer", "null"]
+        status:
+          type: string
+        expiresAt:
+          type: ["string", "null"]
+        daysLeft:
+          type: ["integer", "null"]
+        pendingTier:
+          type: ["string", "null"]
+        pendingPlanName:
+          type: ["string", "null"]
+        pendingActivatesAt:
+          type: ["string", "null"]
+        currentPeriodEnd:
+          type: ["string", "null"]
+        cancelAtPeriodEnd:
+          type: boolean
+
+    SubscriptionPlan:
+      type: object
+      required: [id, name, priceInr, ticketsPerDay, tier, description, features]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        priceInr:
+          type: integer
+        ticketsPerDay:
+          type: integer
+        tier:
+          type: string
+        description:
+          type: string
+        features:
+          type: array
+          items:
+            type: string
+        stripePriceId:
+          type: ["string", "null"]
+
+    CheckoutInput:
+      type: object
+      required: [planId]
+      properties:
+        planId:
+          type: string
+
+    CheckoutSession:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+
+    PaymentConfig:
+      type: object
+      required: [keyId]
+      properties:
+        keyId:
+          type: string
+
+    PaymentOrder:
+      type: object
+      required: [orderId, paymentSessionId, checkoutUrl, amount, currency, planId, planName, userEmail, userName]
+      properties:
+        orderId:
+          type: string
+        paymentSessionId:
+          type: string
+        checkoutUrl:
+          type: string
+          format: uri
+        amount:
+          type: integer
+        currency:
+          type: string
+        planId:
+          type: string
+        planName:
+          type: string
+        userEmail:
+          type: string
+        userName:
+          type: string
+
+    VerifyPaymentInput:
+      type: object
+      required: [order_id, payment_id]
+      properties:
+        order_id:
+          type: string
+        payment_id:
+          type: string
+        signature:
+          type: string
+          description: Optional signature field for providers that use it. Cashfree uses order+payment IDs.
+        planId:
+          type: string
+          description: Deprecated — ignored by the server. Plan is derived from the server-created order. Kept for backwards compatibility.
+
+    VerifyPaymentResult:
+      type: object
+      required: [success, tier, expiresAt]
+      properties:
+        success:
+          type: boolean
+        tier:
+          type: string
+        expiresAt:
+          type: string
+
+    WalletPaymentResult:
+      type: object
+      required: [success, tier, expiresAt, newBalancePaise]
+      properties:
+        success:
+          type: boolean
+        tier:
+          type: string
+        expiresAt:
+          type: string
+        newBalancePaise:
+          type: integer
+
+    PortalSession:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+
+    Pool:
+      type: object
+      required: [id, name, type, status, totalPot, ticketCount, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+          enum: [daily, exclusive_standard, exclusive_premium, mega]
+        status:
+          type: string
+          enum: [active, completed, cancelled, pending, closed]
+        openAt:
+          type: string
+          nullable: true
+        drawAt:
+          type: string
+          nullable: true
+        totalPot:
+          type: integer
+        ticketCount:
+          type: integer
+        participantCount:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+
+    PoolInput:
+      type: object
+      required: [name, type]
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [daily, exclusive_standard, exclusive_premium, mega]
+        openAt:
+          type: string
+          nullable: true
+        drawAt:
+          type: string
+          nullable: true
+        totalPot:
+          type: integer
+
+    PoolPatch:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [daily, exclusive_standard, exclusive_premium, mega]
+        openAt:
+          type: string
+          nullable: true
+        drawAt:
+          type: string
+          nullable: true
+        totalPot:
+          type: integer
+
+    PoolHistoryEvent:
+      type: object
+      required: [timestamp, event, description]
+      properties:
+        timestamp:
+          type: string
+        event:
+          type: string
+          enum: [created, opened, tickets, draw, payout]
+        description:
+          type: string
+
+    PoolHistory:
+      type: object
+      required: [pool, totalTickets, uniqueParticipants, events, ticketsByUser, winners]
+      properties:
+        pool:
+          $ref: "#/components/schemas/Pool"
+        totalTickets:
+          type: integer
+        uniqueParticipants:
+          type: integer
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/PoolHistoryEvent"
+        ticketsByUser:
+          type: array
+          items:
+            type: object
+            required: [userId, userName, ticketCount]
+            properties:
+              userId:
+                type: integer
+              userName:
+                type: string
+              ticketCount:
+                type: integer
+        winners:
+          type: array
+          items:
+            type: object
+            required: [userId, userName, prizeType, prizeAmount, paidOut]
+            properties:
+              userId:
+                type: integer
+              userName:
+                type: string
+              prizeType:
+                type: string
+              prizeAmount:
+                type: number
+              paidOut:
+                type: boolean
+
+    PoolStats:
+      type: object
+      required: [totalPot, ticketCount, participantCount, secondsRemaining]
+      properties:
+        totalPot:
+          type: integer
+        ticketCount:
+          type: integer
+        participantCount:
+          type: integer
+        drawAt:
+          type: string
+          nullable: true
+        secondsRemaining:
+          type: integer
+        grandPrize:
+          type: integer
+        runnerUpPrize:
+          type: integer
+        microPrize:
+          type: integer
+
+    Ticket:
+      type: object
+      required: [id, poolId, userId, ticketNumber, createdAt]
+      properties:
+        id:
+          type: integer
+        poolId:
+          type: integer
+        userId:
+          type: integer
+        ticketNumber:
+          type: string
+        createdAt:
+          type: string
+
+    DrawResult:
+      type: object
+      required: [id, poolId, poolName, drawnAt, totalPot, winnerCount]
+      properties:
+        id:
+          type: integer
+        poolId:
+          type: integer
+        poolName:
+          type: string
+        drawnAt:
+          type: string
+        totalPot:
+          type: integer
+        winnerCount:
+          type: integer
+        grandWinner:
+          $ref: "#/components/schemas/WinEntry"
+        runners:
+          type: array
+          items:
+            $ref: "#/components/schemas/WinEntry"
+        microWinners:
+          type: array
+          items:
+            $ref: "#/components/schemas/WinEntry"
+
+    WinEntry:
+      type: object
+      required: [id, drawId, userId, prizeType, prizeAmount, userName]
+      properties:
+        id:
+          type: integer
+        drawId:
+          type: integer
+        userId:
+          type: integer
+        userName:
+          type: string
+        prizeType:
+          type: string
+          enum: [grand, runner_up, micro]
+        prizeAmount:
+          type: integer
+        paidOut:
+          type: boolean
+        wonAt:
+          type: string
+
+    AdminAnalyticsRevenue:
+      type: object
+      required: [days, totalWalletRevenuePaise, mrrPaise, avgRevenuePerSubscriberPaise]
+      properties:
+        days:
+          type: array
+          items:
+            type: object
+            required: [date, amountPaise, count]
+            properties:
+              date:
+                type: string
+              amountPaise:
+                type: integer
+              count:
+                type: integer
+        totalWalletRevenuePaise:
+          type: integer
+        mrrPaise:
+          type: integer
+        avgRevenuePerSubscriberPaise:
+          type: integer
+
+    AdminAnalyticsSubscriptions:
+      type: object
+      required: [current, weeklyGrowth]
+      properties:
+        current:
+          type: object
+          required: [free, basic, standard, premium]
+          properties:
+            free:
+              type: integer
+            basic:
+              type: integer
+            standard:
+              type: integer
+            premium:
+              type: integer
+        weeklyByTier:
+          type: array
+          items:
+            type: object
+            required: [week, basic, standard, premium]
+            properties:
+              week:
+                type: string
+              basic:
+                type: integer
+              standard:
+                type: integer
+              premium:
+                type: integer
+
+    AdminAnalyticsChurn:
+      type: object
+      required: [churnCount, churned]
+      properties:
+        churnCount:
+          type: integer
+        churned:
+          type: array
+          items:
+            type: object
+            required: [userId, email, lastPlan, lastActiveAt]
+            properties:
+              userId:
+                type: integer
+              email:
+                type: string
+              name:
+                type: string
+                nullable: true
+              lastPlan:
+                type: string
+              expiredAt:
+                type: string
+                nullable: true
+              lastActiveAt:
+                type: string
+
+    AdminAnalyticsTickets:
+      type: object
+      required: [buckets, bonusCount, baseCount, totalUsers]
+      properties:
+        buckets:
+          type: array
+          items:
+            type: object
+            required: [label, count]
+            properties:
+              label:
+                type: string
+              count:
+                type: integer
+        bonusCount:
+          type: integer
+        baseCount:
+          type: integer
+        totalUsers:
+          type: integer
+        poolName:
+          type: string
+          nullable: true
+
+    AdminTicketStats:
+      type: object
+      required: [totalTickets, activePoolId, activePoolName, activePoolTickets, bonusTickets, baseTickets, topHolders]
+      properties:
+        totalTickets:
+          type: integer
+        activePoolId:
+          type: integer
+          nullable: true
+        activePoolName:
+          type: string
+          nullable: true
+        activePoolTickets:
+          type: integer
+        bonusTickets:
+          type: integer
+        baseTickets:
+          type: integer
+        topHolders:
+          type: array
+          items:
+            type: object
+            required: [userId, count, email, tier]
+            properties:
+              userId:
+                type: integer
+              count:
+                type: integer
+              name:
+                type: string
+                nullable: true
+              email:
+                type: string
+              tier:
+                type: string
+
+    AdminTicketEntry:
+      type: object
+      required: [id, ticketNumber, poolId, poolName, userId, userEmail, source, createdAt]
+      properties:
+        id:
+          type: integer
+        ticketNumber:
+          type: string
+        poolId:
+          type: integer
+        poolName:
+          type: string
+        userId:
+          type: integer
+        userName:
+          type: string
+          nullable: true
+        userEmail:
+          type: string
+        source:
+          type: string
+          enum: [base, bonus]
+        createdAt:
+          type: string
+
+    AdminTicketList:
+      type: object
+      required: [tickets, total, limit, offset]
+      properties:
+        tickets:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminTicketEntry"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    AdminIssueTicketsRequest:
+      type: object
+      required: [userId]
+      properties:
+        userId:
+          type: integer
+        count:
+          type: integer
+        reason:
+          type: string
+
+    AdminIssueTicketsResponse:
+      type: object
+      required: [issued, poolId, poolName]
+      properties:
+        issued:
+          type: integer
+        poolId:
+          type: integer
+        poolName:
+          type: string
+
+    AdminVoidTicketResponse:
+      type: object
+      required: [voided, ticketId]
+      properties:
+        voided:
+          type: boolean
+        ticketId:
+          type: integer
+
+    AdminVoidBulkRequest:
+      type: object
+      properties:
+        userId:
+          type: integer
+        poolId:
+          type: integer
+
+    AdminVoidBulkResponse:
+      type: object
+      required: [voided]
+      properties:
+        voided:
+          type: integer
+
+    AdminStats:
+      type: object
+      required: [totalUsers, activeSubscribers, totalRevenue, platformRevenue, pendingPayouts, totalDrawsRun, todayTickets]
+      properties:
+        totalUsers:
+          type: integer
+        activeSubscribers:
+          type: integer
+        totalRevenue:
+          type: integer
+        platformRevenue:
+          type: integer
+        pendingPayouts:
+          type: integer
+        totalDrawsRun:
+          type: integer
+        todayTickets:
+          type: integer
+        tierBreakdown:
+          type: object
+          properties:
+            basic:
+              type: integer
+            standard:
+              type: integer
+            premium:
+              type: integer
+
+    SpinStatus:
+      type: object
+      required: [canSpin, spunToday]
+      properties:
+        canSpin:
+          type: boolean
+        spunToday:
+          type: boolean
+        lastSpinAt:
+          type: ["string", "null"]
+        nextSpinAt:
+          type: ["string", "null"]
+
+    SpinResult:
+      type: object
+      required: [segment, label, ticketsEarned, message]
+      properties:
+        segment:
+          type: integer
+        label:
+          type: string
+        ticketsEarned:
+          type: integer
+        message:
+          type: string
+
+    QuizQuestion:
+      type: object
+      required: [id, question, options, answeredToday]
+      properties:
+        id:
+          type: integer
+        question:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+        answeredToday:
+          type: boolean
+        correctAnswer:
+          type: integer
+
+    QuizAnswerInput:
+      type: object
+      required: [questionId, answer]
+      properties:
+        questionId:
+          type: integer
+        answer:
+          type: integer
+
+    QuizResult:
+      type: object
+      required: [correct, ticketsEarned, correctAnswer, message]
+      properties:
+        correct:
+          type: boolean
+        ticketsEarned:
+          type: integer
+        correctAnswer:
+          type: integer
+        message:
+          type: string
+
+    ScratchCell:
+      type: object
+      required: [symbol, label, value]
+      properties:
+        symbol:
+          type: string
+        label:
+          type: string
+        value:
+          type: integer
+
+    ScratchStatus:
+      type: object
+      required: [canPlay, playedToday]
+      properties:
+        canPlay:
+          type: boolean
+        playedToday:
+          type: boolean
+        lastPlayedAt:
+          type: string
+          nullable: true
+        nextPlayAt:
+          type: string
+          nullable: true
+
+    ScratchResult:
+      type: object
+      required: [cells, ticketsEarned, message]
+      properties:
+        cells:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScratchCell"
+        ticketsEarned:
+          type: integer
+        message:
+          type: string
+
+    UploadUrlRequest:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        size:
+          type: integer
+          minimum: 1
+        contentType:
+          type: string
+          minLength: 1
+
+    UploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL:
+          type: string
+          format: uri
+        objectPath:
+          type: string
+
+    WalletTopupOrderRequest:
+      type: object
+      required: [amountPaise]
+      properties:
+        amountPaise:
+          type: integer
+          minimum: 100
+
+    WalletTopupOrderResponse:
+      type: object
+      required: [orderId, paymentSessionId, checkoutUrl, amount, currency, keyId]
+      properties:
+        orderId:
+          type: string
+        paymentSessionId:
+          type: string
+        checkoutUrl:
+          type: string
+          format: uri
+        amount:
+          type: integer
+        currency:
+          type: string
+        keyId:
+          type: string
+
+    WalletTopupVerifyRequest:
+      type: object
+      required: [order_id, payment_id]
+      properties:
+        order_id:
+          type: string
+        payment_id:
+          type: string
+        signature:
+          type: string
+          description: Optional signature field for providers that use it. Cashfree uses order+payment IDs.
+        amountPaise:
+          type: integer
+          description: Deprecated — ignored by the server. Amount is fetched from the Cashfree order. Kept for backwards compatibility.
+
+    WalletTopupVerifyResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        balancePaise:
+          type: integer
+        balanceRupees:
+          type: number
+
+    LaunchConfig:
+      type: object
+      required: [launchPhase, launchDate, megaPoolPotOverride, grandWinners, runnerUpWinners, microWinners]
+      properties:
+        launchPhase:
+          type: string
+          enum: [pre_launch, live, completed]
+        launchDate:
+          type: string
+        megaPoolPotOverride:
+          type: integer
+        grandWinners:
+          type: integer
+        runnerUpWinners:
+          type: integer
+        microWinners:
+          type: integer
+
+    LaunchConfigInput:
+      type: object
+      properties:
+        launchPhase:
+          type: string
+          enum: [pre_launch, live, completed]
+        launchDate:
+          type: string
+        megaPoolPotOverride:
+          type: integer
+        grandWinners:
+          type: integer
+        runnerUpWinners:
+          type: integer
+        microWinners:
+          type: integer
+
+    ResetLaunchDataRequest:
+      type: object
+      required: [confirm]
+      properties:
+        confirm:
+          type: string
+
+    ResetLaunchDataResponse:
+      type: object
+      required: [deletedPools, deletedTickets, deletedDraws, deletedWinEntries]
+      properties:
+        deletedPools:
+          type: integer
+        deletedTickets:
+          type: integer
+        deletedDraws:
+          type: integer
+        deletedWinEntries:
+          type: integer
+
+    PlayGuessRequest:
+      type: object
+      required: [number]
+      properties:
+        number:
+          type: integer
+          minimum: 1
+          maximum: 9
+
+    PlayWordRequest:
+      type: object
+      required: [answer]
+      properties:
+        answer:
+          type: string
+
+    GuessStatus:
+      type: object
+      required: [canGuess, guessedToday]
+      properties:
+        canGuess:
+          type: boolean
+        guessedToday:
+          type: boolean
+        lastGuessAt:
+          type: string
+          nullable: true
+        nextGuessAt:
+          type: string
+          nullable: true
+
+    GuessResult:
+      type: object
+      required: [guess, luckyNumber, correct, ticketsEarned, message]
+      properties:
+        guess:
+          type: integer
+        luckyNumber:
+          type: integer
+        correct:
+          type: boolean
+        ticketsEarned:
+          type: integer
+        message:
+          type: string
+
+    WordStatus:
+      type: object
+      required: [canPlay, playedToday, scrambled, hint]
+      properties:
+        canPlay:
+          type: boolean
+        playedToday:
+          type: boolean
+        scrambled:
+          type: string
+        hint:
+          type: string
+        lastWordAt:
+          type: string
+          nullable: true
+        nextWordAt:
+          type: string
+          nullable: true
+
+    WordResult:
+      type: object
+      required: [correct, word, ticketsEarned, message]
+      properties:
+        correct:
+          type: boolean
+        word:
+          type: string
+        ticketsEarned:
+          type: integer
+        message:
+          type: string
+
+    MathStatus:
+      type: object
+      required: [canPlay, playedToday, num1, operation, num2]
+      properties:
+        canPlay:
+          type: boolean
+        playedToday:
+          type: boolean
+        num1:
+          type: integer
+        operation:
+          type: string
+        num2:
+          type: integer
+        nextPlayAt:
+          type: string
+          nullable: true
+
+    PlayMathRequest:
+      type: object
+      required: [answer]
+      properties:
+        answer:
+          type: integer
+
+    MathResult:
+      type: object
+      required: [correct, correctAnswer, ticketsEarned, message]
+      properties:
+        correct:
+          type: boolean
+        correctAnswer:
+          type: integer
+        ticketsEarned:
+          type: integer
+        message:
+          type: string
+
+    WordleStatus:
+      type: object
+      required: [canPlay, playedToday, wordLength, attemptsUsed, hint]
+      properties:
+        canPlay:
+          type: boolean
+        playedToday:
+          type: boolean
+        wordLength:
+          type: integer
+        attemptsUsed:
+          type: integer
+        hint:
+          type: string
+
+    PlayWordleRequest:
+      type: object
+      required: [guess]
+      properties:
+        guess:
+          type: string
+
+    WordleGuessResult:
+      type: object
+      required: [colors, correct, gameOver, ticketsEarned, message, attemptNumber]
+      properties:
+        colors:
+          type: array
+          items:
+            type: string
+        correct:
+          type: boolean
+        gameOver:
+          type: boolean
+        ticketsEarned:
+          type: integer
+        message:
+          type: string
+        attemptNumber:
+          type: integer
+
+    HolStatus:
+      type: object
+      required: [canPlay, playedToday]
+      properties:
+        canPlay:
+          type: boolean
+        playedToday:
+          type: boolean
+
+    PlayHolRequest:
+      type: object
+      required: [guesses]
+      properties:
+        guesses:
+          type: array
+          items:
+            type: string
+
+    HolResult:
+      type: object
+      required: [streak, ticketsEarned, message]
+      properties:
+        streak:
+          type: integer
+        ticketsEarned:
+          type: integer
+        message:
+          type: string
+
+    MemoryStatus:
+      type: object
+      required: [canPlay, playedToday]
+      properties:
+        canPlay:
+          type: boolean
+        playedToday:
+          type: boolean
+
+    PlayMemoryRequest:
+      type: object
+      required: [completed]
+      properties:
+        completed:
+          type: boolean
+
+    MemoryResult:
+      type: object
+      required: [completed, ticketsEarned, message]
+      properties:
+        completed:
+          type: boolean
+        ticketsEarned:
+          type: integer
+        message:
+          type: string
+
+    ReferralHistoryEntry:
+      type: object
+      required: [id, maskedName, rewardGranted, joinedAt, ticketsEarned]
+      properties:
+        id:
+          type: integer
+        maskedName:
+          type: string
+        rewardGranted:
+          type: boolean
+        joinedAt:
+          type: string
+        ticketsEarned:
+          type: integer
+
+    ReferralInfo:
+      type: object
+      required: [code, referralUrl, referralCount, ticketsEarned]
+      properties:
+        code:
+          type: string
+        referralUrl:
+          type: string
+        referralCount:
+          type: integer
+          description: Direct referrals (level 1)
+        teamSize:
+          type: integer
+          description: Total team across all levels
+        commissionPaise:
+          type: integer
+          description: Total commission earned in paise
+        commissionRupees:
+          type: number
+          description: Total commission earned in rupees
+        ticketsEarned:
+          type: integer
+        teamByLevel:
+          type: object
+          additionalProperties:
+            type: integer
+
+    ReferralApplyInput:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+
+    ReferralApplyResult:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+
+    KycStatus:
+      type: object
+      required: [id, status, fullName, panNumber, aadhaarNumber, submittedAt]
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+          enum: [pending, verified, rejected]
+        fullName:
+          type: string
+        panNumber:
+          type: string
+        aadhaarNumber:
+          type: string
+        submittedAt:
+          type: string
+        reviewedAt:
+          type: string
+          nullable: true
+        rejectionReason:
+          type: string
+          nullable: true
+
+    KycSubmitRequest:
+      type: object
+      required: [fullName, panNumber, aadhaarNumber]
+      properties:
+        fullName:
+          type: string
+        panNumber:
+          type: string
+        aadhaarNumber:
+          type: string
+
+    KycSubmitResult:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+
+    KycReviewInput:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [approve, reject]
+        rejectionReason:
+          type: string
+
+    AdminKycEntry:
+      type: object
+      required: [id, userId, fullName, panNumber, aadhaarNumber, status, submittedAt]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        fullName:
+          type: string
+        panNumber:
+          type: string
+        aadhaarNumber:
+          type: string
+        aadhaarFrontUrl:
+          type: string
+        aadhaarBackUrl:
+          type: string
+        panUrl:
+          type: string
+        status:
+          type: string
+        rejectionReason:
+          type: string
+          nullable: true
+        submittedAt:
+          type: string
+        reviewedAt:
+          type: string
+          nullable: true
+        userName:
+          type: string
+          nullable: true
+        userEmail:
+          type: string
+
+    WalletBalance:
+      type: object
+      required: [balancePaise, balanceRupees]
+      properties:
+        balancePaise:
+          type: integer
+        balanceRupees:
+          type: number
+
+    WalletTransaction:
+      type: object
+      required: [id, walletId, amountPaise, type, status, createdAt]
+      properties:
+        id:
+          type: integer
+        walletId:
+          type: integer
+        amountPaise:
+          type: integer
+        type:
+          type: string
+          enum: [deposit, withdrawal, prize, refund, fee, subscription]
+        status:
+          type: string
+          enum: [pending, completed, failed]
+        upiId:
+          type: string
+          nullable: true
+        upiRef:
+          type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+
+    MerchantUpiConfig:
+      type: object
+      required: [upiId]
+      properties:
+        upiId:
+          type: string
+
+    DepositRequest:
+      type: object
+      required: [amountPaise]
+      properties:
+        amountPaise:
+          type: integer
+        upiId:
+          type: string
+
+    DepositUtrInput:
+      type: object
+      required: [utr]
+      properties:
+        utr:
+          type: string
+        senderUpiId:
+          type: string
+
+    DepositResponse:
+      type: object
+      required: [id, walletId, amountPaise, type, status, upiRef, payToUpi, instructions, createdAt]
+      properties:
+        id:
+          type: integer
+        walletId:
+          type: integer
+        amountPaise:
+          type: integer
+        type:
+          type: string
+        status:
+          type: string
+        upiRef:
+          type: string
+        payToUpi:
+          type: string
+        instructions:
+          type: string
+        upiId:
+          type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+
+    WithdrawRequest:
+      type: object
+      required: [amountPaise, upiId]
+      properties:
+        amountPaise:
+          type: integer
+        upiId:
+          type: string
+
+    AdminWithdrawalEntry:
+      type: object
+      required: [id, walletId, amountPaise, type, status, createdAt]
+      properties:
+        id:
+          type: integer
+        walletId:
+          type: integer
+        amountPaise:
+          type: integer
+        type:
+          type: string
+        status:
+          type: string
+        upiId:
+          type: string
+          nullable: true
+        upiRef:
+          type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+        userName:
+          type: string
+          nullable: true
+        userEmail:
+          type: string
+
+    WithdrawalProcessInput:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [complete, fail, under_review]
+
+    AdminDepositEntry:
+      type: object
+      required: [id, walletId, amountPaise, type, status, createdAt]
+      properties:
+        id:
+          type: integer
+        walletId:
+          type: integer
+        amountPaise:
+          type: integer
+        type:
+          type: string
+        status:
+          type: string
+        upiId:
+          type: string
+          nullable: true
+        upiRef:
+          type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+        userName:
+          type: string
+          nullable: true
+        userEmail:
+          type: string
+
+    DepositProcessInput:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [approve, reject]
+
+    Notification:
+      type: object
+      required: [id, title, body, type, target, createdAt, sendPush]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        body:
+          type: string
+        type:
+          type: string
+        target:
+          type: string
+        createdAt:
+          type: string
+        sendPush:
+          type: boolean
+        readAt:
+          type: string
+          nullable: true
+
+    NotificationList:
+      type: object
+      required: [notifications, unreadCount]
+      properties:
+        notifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notification"
+        unreadCount:
+          type: integer
+
+    NotificationInput:
+      type: object
+      required: [title, body, type, target]
+      properties:
+        title:
+          type: string
+        body:
+          type: string
+        type:
+          type: string
+          enum: [info, warning, promo, event, winner]
+        target:
+          type: string
+        sendPush:
+          type: boolean
+
+    SocialTask:
+      type: object
+      required: [type, label, emoji, tickets, description, completed]
+      properties:
+        type:
+          type: string
+        label:
+          type: string
+        emoji:
+          type: string
+        tickets:
+          type: integer
+        description:
+          type: string
+        completed:
+          type: boolean
+        completedAt:
+          type: string
+          nullable: true
+
+    SocialTasksStatus:
+      type: object
+      required: [tasks]
+      properties:
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SocialTask"
+
+    ClaimSocialTaskRequest:
+      type: object
+      required: [taskType]
+      properties:
+        taskType:
+          type: string
+
+    ClaimSocialTaskResponse:
+      type: object
+      required: [success, taskType, ticketsEarned, message]
+      properties:
+        success:
+          type: boolean
+        taskType:
+          type: string
+        ticketsEarned:
+          type: integer
+        message:
+          type: string
+
+    AdminNotification:
+      type: object
+      required: [id, title, body, type, target, createdAt, sendPush, readCount, totalCount]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        body:
+          type: string
+        type:
+          type: string
+        target:
+          type: string
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+        sendPush:
+          type: boolean
+        readCount:
+          type: integer
+        totalCount:
+          type: integer
+
+    ReferralLeaderboardEntry:
+      type: object
+      required: [referrerId, name, email, tier, referralCode, referralCount, totalBonusTicketsGenerated, totalTeamSize, commissionTier, totalCommissionPaise]
+      properties:
+        referrerId:
+          type: integer
+        name:
+          type: string
+          nullable: true
+        email:
+          type: string
+        tier:
+          type: string
+        referralCode:
+          type: string
+          nullable: true
+        referralCount:
+          type: integer
+        totalBonusTicketsGenerated:
+          type: integer
+        totalTeamSize:
+          type: integer
+        commissionTier:
+          type: string
+        totalCommissionPaise:
+          type: integer
+
+    AdminUserSearchResult:
+      type: object
+      required: [id, name, email, tier, referralCode]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          nullable: true
+        email:
+          type: string
+        tier:
+          type: string
+        referralCode:
+          type: string
+          nullable: true
+
+    ReferralTreeNode:
+      type: object
+      required: [userId, name, email, tier, ticketsPerDay, rewardGranted, childCount, children]
+      properties:
+        userId:
+          type: integer
+        name:
+          type: string
+          nullable: true
+        email:
+          type: string
+        tier:
+          type: string
+        ticketsPerDay:
+          type: integer
+        rewardGranted:
+          type: boolean
+        childCount:
+          type: integer
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferralTreeNode"
+
+    ReferralTeamLevel:
+      type: object
+      required: [level, count, members]
+      properties:
+        level:
+          type: integer
+        count:
+          type: integer
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+
+    ReferralConfig:
+      type: object
+      properties:
+        l1Tickets:
+          type: integer
+        l2Tickets:
+          type: integer
+        l3Tickets:
+          type: integer
+        l4Tickets:
+          type: integer
+        l5Tickets:
+          type: integer
+        l6Tickets:
+          type: integer
+        l7Tickets:
+          type: integer
+        l8Tickets:
+          type: integer
+        l9Tickets:
+          type: integer
+        l10Tickets:
+          type: integer
+
+    ReferralAttributionInput:
+      type: object
+      required: [refereeId, referrerId]
+      properties:
+        refereeId:
+          type: integer
+        referrerId:
+          type: integer
+
+    ReferralAttributionResult:
+      type: object
+      required: [id, referrerId, refereeId]
+      properties:
+        id:
+          type: integer
+        referrerId:
+          type: integer
+        refereeId:
+          type: integer
+
+    AdminSystemHealth:
+      type: object
+      required: [db, uptime, memory, activePool]
+      properties:
+        db:
+          type: object
+          required: [ok, latencyMs]
+          properties:
+            ok:
+              type: boolean
+            latencyMs:
+              type: integer
+              nullable: true
+            error:
+              type: string
+              nullable: true
+        uptime:
+          type: integer
+        memory:
+          type: object
+          required: [rss, heapUsed, heapTotal]
+          properties:
+            rss:
+              type: integer
+            heapUsed:
+              type: integer
+            heapTotal:
+              type: integer
+        activePool:
+          type: object
+          nullable: true
+          required: [id, name, status, ticketCount]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            status:
+              type: string
+            ticketCount:
+              type: integer
+
+    AdminSystemError:
+      type: object
+      required: [timestamp, message]
+      properties:
+        timestamp:
+          type: string
+        message:
+          type: string
+        err:
+          type: object
+          nullable: true
+          properties:
+            message:
+              type: string
+            stack:
+              type: string
+              nullable: true
+            type:
+              type: string
+              nullable: true
+        context:
+          type: object
+          nullable: true
+
+    FraudEvent:
+      type: object
+      required: [id, userId, type, severity, createdAt, userEmail]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        type:
+          type: string
+          enum: [multi_account_phone, multi_account_kyc, game_velocity, referral_ring, payment_tamper, checkin_velocity, rapid_withdrawal]
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        metadata:
+          type: object
+          nullable: true
+        createdAt:
+          type: string
+        resolvedAt:
+          type: string
+          nullable: true
+        resolvedBy:
+          type: string
+          nullable: true
+        userEmail:
+          type: string
+
+    FraudEventList:
+      type: object
+      required: [events, total, limit, offset]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/FraudEvent"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    FraudUser:
+      type: object
+      required: [id, email, riskScore, openEventCount]
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        name:
+          type: string
+          nullable: true
+        riskScore:
+          type: integer
+        bannedAt:
+          type: string
+          nullable: true
+        openEventCount:
+          type: integer
+        lastEventType:
+          type: string
+          nullable: true
+        lastEventAt:
+          type: string
+          nullable: true
+
+    FraudStats:
+      type: object
+      required: [openCount, criticalCount, last24hCount, highRiskUserPct, bySeverity, byType]
+      properties:
+        openCount:
+          type: integer
+        criticalCount:
+          type: integer
+        last24hCount:
+          type: integer
+        highRiskUserPct:
+          type: integer
+        bySeverity:
+          type: object
+        byType:
+          type: object
+
+    AdminAuditEntry:
+      type: object
+      required: [id, adminEmail, action, createdAt]
+      properties:
+        id:
+          type: integer
+        adminEmail:
+          type: string
+        action:
+          type: string
+        entityType:
+          type: string
+          nullable: true
+        entityId:
+          type: string
+          nullable: true
+        metadata:
+          type: object
+          nullable: true
+        createdAt:
+          type: string
+
+    AdminAuditList:
+      type: object
+      required: [entries, total, limit, offset]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminAuditEntry"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    BlogPost:
+      type: object
+      required: [id, title, slug, body, published, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        slug:
+          type: string
+        excerpt:
+          type: string
+          nullable: true
+        body:
+          type: string
+        published:
+          type: boolean
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    BlogPostInput:
+      type: object
+      required: [title, slug, body]
+      properties:
+        title:
+          type: string
+        slug:
+          type: string
+        excerpt:
+          type: string
+          nullable: true
+        body:
+          type: string
+        published:
+          type: boolean
+
+    FaqEntry:
+      type: object
+      required: [id, question, answer, position, createdAt]
+      properties:
+        id:
+          type: integer
+        question:
+          type: string
+        answer:
+          type: string
+        position:
+          type: integer
+        createdAt:
+          type: string
+
+    FaqEntryInput:
+      type: object
+      required: [question, answer]
+      properties:
+        question:
+          type: string
+        answer:
+          type: string
+        position:
+          type: integer
+
+    SiteBanner:
+      type: object
+      required: [enabled, message, type]
+      properties:
+        enabled:
+          type: boolean
+        message:
+          type: string
+        type:
+          type: string
+          enum: [info, warning, success]
+        link:
+          type: string
+          nullable: true
+
+    SiteBannerInput:
+      type: object
+      required: [enabled, message, type]
+      properties:
+        enabled:
+          type: boolean
+        message:
+          type: string
+        type:
+          type: string
+          enum: [info, warning, success]
+        link:
+          type: string
+          nullable: true
+
+    UserTask:
+      type: object
+      required: [id, title, url, icon, rewardTickets, completed]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        url:
+          type: string
+        icon:
+          type: string
+        rewardTickets:
+          type: integer
+        completed:
+          type: boolean
+        completedAt:
+          type: ["string", "null"]
+
+    TaskClaimResult:
+      type: object
+      required: [success, taskId, ticketsEarned, message]
+      properties:
+        success:
+          type: boolean
+        taskId:
+          type: integer
+        ticketsEarned:
+          type: integer
+        message:
+          type: string
+
+    AdminTask:
+      type: object
+      required: [id, title, url, icon, rewardTickets, isActive, displayOrder, createdAt, completionCount]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        url:
+          type: string
+        icon:
+          type: string
+        rewardTickets:
+          type: integer
+        isActive:
+          type: string
+        displayOrder:
+          type: integer
+        createdAt:
+          type: string
+        completionCount:
+          type: integer
+
+    TaskInput:
+      type: object
+      required: [title, url]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        url:
+          type: string
+        icon:
+          type: string
+        rewardTickets:
+          type: integer
+        isActive:
+          type: boolean
+        displayOrder:
+          type: integer
+
+    TaskPatch:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        url:
+          type: string
+        icon:
+          type: string
+        rewardTickets:
+          type: integer
+        isActive:
+          type: boolean
+        displayOrder:
+          type: integer

@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "QgvOQKKEj-dYGkycMGaH1"
+uri = "file://artifacts/one-pool/public/favicon.svg"
+type = "image"
+title = "One Pool Logo"
